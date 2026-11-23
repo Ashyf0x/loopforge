@@ -41,7 +41,8 @@ export OPENAI_BASE_URL="http://localhost:8010/v1"
 export OPENAI_API_BASE="http://localhost:8010/v1"
 export OPENAI_API_KEY="${OPENAI_API_KEY:-no-key}"
 
-LOG="eval/${SPLIT}-${MODEL}-$(date +%m%d-%H%M).log"
+TAG="$(echo "$SPLIT" | tr ' ' '_')"
+LOG="eval/${TAG}-${MODEL}-$(date +%m%d-%H%M).log"
 mkdir -p eval
 echo "model=$MODEL split=$SPLIT tasks=$TASKS temp=$TAU2_PROBE_TEMP trials=$TAU2_PROBE_TRIALS -> $LOG"
 setsid nohup "$PY" probe_rewards.py < /dev/null > "$LOG" 2>&1 &
