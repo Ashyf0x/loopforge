@@ -401,6 +401,15 @@ class GRPOLLMAgent(LLMAgent):
             self.tool_call_count += len(tool_calls)
 
         am = _make_assistant(content, tool_calls)
+        if getattr(am, "content", None) is None and not getattr(am, "tool_calls", None):
+            # Degenerate turn: the policy emitted nothing parseable (typically
+            # it opened a tool-call block and hit the completion budget before
+            # closing it). tau2's validate() rejects an empty assistant
+            # message, which dooms the whole rollout and costs its group a
+            # sample, so carry the sampled text through (a placeholder when
+            # even that is blank) and let the environment/user react to it.
+            self.format_errors += 1
+            am = _make_assistant(text.strip() or "(no response)", None)
         state.messages.append(am)
         return am, state
 
