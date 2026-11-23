@@ -40,14 +40,22 @@ export OPENAI_API_KEY="${OPENAI_API_KEY:-no-key}"
 export BASE_MODEL="/root/dh/Agent/models/Qwen3-8B"
 export ROLLOUT_VLLM_URL="http://localhost:8010"
 export OUTPUT_DIR="${OUTPUT_DIR:-/root/dh/tau2-grpo/train-$(date +%m%d-%H%M)}"
+# A rollout takes ~20 policy turns of ~300 tokens over a long conversation,
+# and the decode rate on a 4090 falls as the context grows. Measured at the
+# first launch (train-1123-1438): ~3-4 rollouts/min, i.e. ~10 min per
+# optimizer step at 4 accumulated rows. Budget below is tuned for a ~8-12h
+# run: 16 rollouts/step (2 rows x 8 generations) x 120 steps.
 export NUM_GEN="${NUM_GEN:-8}"
-export MAX_COMPLETION_LENGTH=2048
+export MAX_COMPLETION_LENGTH="${MAX_COMPLETION_LENGTH:-1536}"
+# Prompt-token cap for a policy turn (system + first user turn + recent
+# tail); the rollout server's window is max_model_len - max_tokens.
+export TAU2_MAX_PROMPT_TOKENS="${TAU2_MAX_PROMPT_TOKENS:-8000}"
 # Tree-packed tokens per micro-batch: 16384 (TRL's default = max_model_len)
 # OOMs -- 36 checkpointed layers each hold a [16384, 4096] bf16 input.
 export TOKEN_BUDGET="${TOKEN_BUDGET:-8192}"
-export BATCH=1 GRAD_ACCUM="${GRAD_ACCUM:-4}"
-export MAX_STEPS="${MAX_STEPS:-400}"
-export SAVE_STEPS="${SAVE_STEPS:-50}"
+export BATCH=1 GRAD_ACCUM="${GRAD_ACCUM:-2}"
+export MAX_STEPS="${MAX_STEPS:-120}"
+export SAVE_STEPS="${SAVE_STEPS:-20}"
 export LORA_RANK=32 LORA_ALPHA=64 LR="${LR:-1e-5}"
 export CUDA_VISIBLE_DEVICES="${TRAIN_GPU:-2}"
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
