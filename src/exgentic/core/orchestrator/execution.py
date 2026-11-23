@@ -271,11 +271,25 @@ def _execute_sessions_serial(
     had_error = False
     try:
         for session_config in session_configs:
-            _run_task_with_lock(
-                session_config=session_config,
-                tracker=tracker,
-                log=log,
-            )
+            try:
+                _run_task_with_lock(
+                    session_config=session_config,
+                    tracker=tracker,
+                    log=log,
+                )
+            except (KeyboardInterrupt, RunCancelError):
+                raise
+            except Exception as exc:
+                # Per-session isolation, matching the parallel path: one
+                # crashed task must not void the remaining N-1.
+                session_id = session_config.get_session_id()
+                log.exception(
+                    "Session task failed task=%s session=%s; continuing",
+                    session_config.task_id,
+                    session_id,
+                )
+                tracker.on_run_error(exc)
+                had_error = True
     except (KeyboardInterrupt, RunCancelError) as exc:
         tracker.on_run_error(exc)
         had_error = True
@@ -321,16 +335,19 @@ def _execute_sessions_parallel(
                             raise
                         except Exception as exc:
                             session_id = session_config.get_session_id() if session_config is not None else "unknown"
+                            # A single session thread dying (e.g. a
+                            # benchmark runner re-raising mid-run) must not
+                            # abort the whole run: record the failure and
+                            # keep draining, so the other N-1 sessions still
+                            # produce results.  RunCancelError above still
+                            # propagates to stop the run.
                             log.exception(
-                                "Session task failed task=%s session=%s",
+                                "Session task failed task=%s session=%s; continuing",
                                 session_config.task_id if session_config else "unknown",
                                 session_id,
                             )
                             tracker.on_run_error(exc)
                             had_error = True
-                            for future in futures:
-                                future.cancel()
-                            raise
         except (KeyboardInterrupt, RunCancelError) as exc:
             tracker.on_run_error(exc)
             had_error = True

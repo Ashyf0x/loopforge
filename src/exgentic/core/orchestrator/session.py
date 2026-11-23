@@ -160,7 +160,17 @@ def run_session(
         if isinstance(exc, HealthCheckError):
             tracker.on_session_error(session, AgentError(exc))
         else:
-            raise
+            # A RuntimeError that escaped the run loop (e.g. the tau2
+            # runner thread re-raising a context-window overflow) is a
+            # session failure, not a reason to abort the run: record it
+            # so the other sessions keep executing.  The attribution
+            # follows the scoring guard above -- a transport fault is an
+            # agent-side infra failure, everything else is benchmark-side.
+            if _is_infra_failure(exc):
+                tracker.on_session_error(session, AgentError(exc))
+            else:
+                tracker.on_session_error(session, BenchmarkError(exc))
+            _close_session_agent(session, agent_instance)
     except SessionCancelError as exc:
         tracker.on_session_error(session, exc)
         _close_session_agent(session, agent_instance)
