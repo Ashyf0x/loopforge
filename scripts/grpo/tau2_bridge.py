@@ -362,6 +362,9 @@ class GRPOLLMAgent(LLMAgent):
         self.tool_call_count = 0
         self.turns = []
         self._last_state = None
+        # Room left for MAX_COMPLETION_LENGTH inside the rollout server's
+        # max_model_len (16384 -> 14336 usable input).
+        self._prompt_budget = int(os.environ.get("TAU2_MAX_PROMPT_TOKENS", "13000"))
         self._tool_schemas = []
         for t in tools or []:
             s = getattr(t, "openai_schema", None)
@@ -371,10 +374,40 @@ class GRPOLLMAgent(LLMAgent):
     def _render_prompt(self, chat):
         tok = self._loop_ref.tokenizer
         kwargs = dict(getattr(self._loop_ref, "chat_template_kwargs", None) or {})
-        ids = tok.apply_chat_template(
-            chat, tools=self._tool_schemas or None,
-            add_generation_prompt=True, tokenize=True, return_dict=False, **kwargs)
-        return list(ids)
+
+        def render(msgs):
+            return list(tok.apply_chat_template(
+                msgs, tools=self._tool_schemas or None,
+                add_generation_prompt=True, tokenize=True, return_dict=False,
+                **kwargs))
+
+        ids = render(chat)
+        budget = self._prompt_budget
+        if len(ids) <= budget:
+            return ids
+        # Long episodes can outgrow the server's max_model_len - max_tokens
+        # window (tau2's tool dumps are big JSON). A request past it 400s and
+        # the whole rollout is lost, so keep the system prompt, the task's
+        # first user turn and the most recent tail, dropping the oldest
+        # middle messages (plus any tool results left leading the history).
+        try:
+            head = 0
+            while head < len(chat) and chat[head].get("role") == "system":
+                head += 1
+            if head < len(chat) and chat[head].get("role") == "user":
+                head += 1
+            body = chat[head:]
+            while body and len(ids) > budget:
+                body = body[1:]
+                while body and body[0].get("role") == "tool":
+                    body = body[1:]
+                trimmed = chat[:head] + body
+                if len(trimmed) < 2:
+                    break
+                ids = render(trimmed)
+            return ids
+        except Exception:
+            return ids
 
     def generate_next_message(self, message, state):
         if isinstance(message, MultiToolMessage):
