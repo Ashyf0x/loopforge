@@ -26,6 +26,13 @@ export TAU2_TEST_TASKS="2 3 4 10 12 15 18 26 27 28 29 30 31 37 38 45 47 48"
 # 2-trial probe landed on its floor.
 export TAU2_SIGNAL_TASKS="5 6 7 8 9 13 19 32 33 34 42 43 46"
 export TAU2_TASKS="${TAU2_TASKS:-$TAU2_SIGNAL_TASKS}"
+# The two lists above are AIRLINE indices. Handing them to retail/telecom would
+# silently train on the wrong tasks, so require an explicit list for any other
+# domain.
+if [ "$TAU2_DOMAIN" != "airline" ] && [ -z "${TAU2_TASKS_EXPLICIT:-}" ] && [ "${TAU2_TASKS}" = "$TAU2_SIGNAL_TASKS" ]; then
+  echo "TAU2_DOMAIN=$TAU2_DOMAIN needs an explicit TAU2_TASKS (airline signal list is the default)" >&2
+  exit 2
+fi
 
 # --- rollout / user-sim (litellm) env ---
 export TAU2_DATA_DIR="${TAU2_DATA_DIR:-/root/dh/Agent/tau2-bench-013/data}"
