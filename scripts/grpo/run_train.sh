@@ -10,7 +10,10 @@ set -euo pipefail
 cd /root/dh
 PY=/root/dh/miniconda3/envs/grpo/bin/python
 
-# --- train/test split (fixed seed, see split_tasks.py) ---
+# --- which tau2 domain, and the train/test split (fixed seed, see split_tasks.py) ---
+# The task indices below are AIRLINE indices. For retail/telecom set
+# TAU2_DOMAIN and pass TAU2_TASKS explicitly (both have 114 tasks).
+export TAU2_DOMAIN="${TAU2_DOMAIN:-airline}"
 #   train: 30 tasks, 10 of them baseline-failed
 #   test : 18 tasks,  6 of them baseline-failed
 export TAU2_TRAIN_TASKS="0 5 6 7 8 9 11 13 14 17 19 20 21 22 23 24 25 32 33 34 35 36 39 40 41 42 43 44 46 49"

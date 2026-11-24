@@ -14,7 +14,7 @@ from peft import LoraConfig
 from transformers import AutoTokenizer
 from trl import AsyncGRPOConfig
 
-from tau2_bridge import Tau2GRPOTrainer, load_airline_tasks
+from tau2_bridge import DOMAIN, TASK_MARKER, Tau2GRPOTrainer, load_domain_tasks
 
 BASE_MODEL = os.environ.get("BASE_MODEL", "/root/dh/Agent/models/Qwen3-8B")
 
@@ -41,14 +41,14 @@ def _env_bool(name, default):
 
 
 def build_dataset():
-    tasks = load_airline_tasks()
+    tasks = load_domain_tasks()
     want = os.environ.get("TAU2_TASKS", "").split()
     idxs = [int(w) for w in want] if want else list(range(len(tasks)))
     idxs = [i for i in idxs if 0 <= i < len(tasks)]
     if not idxs:
         raise SystemExit("no valid TAU2_TASKS indices")
     rows = [
-        {"prompt": [{"role": "user", "content": "tau2-airline-task-%d" % i}],
+        {"prompt": [{"role": "user", "content": TASK_MARKER + str(i)}],
          "task_index": i}
         for i in idxs
     ]
@@ -57,8 +57,8 @@ def build_dataset():
 
 def main():
     dataset, tasks = build_dataset()
-    print("Loaded %d airline tasks; training on indices %s"
-          % (len(tasks), [r["task_index"] for r in dataset]), flush=True)
+    print("domain=%s: %d tasks available; training on indices %s"
+          % (DOMAIN, len(tasks), [r["task_index"] for r in dataset]), flush=True)
 
     cfg_kwargs = dict(
         output_dir=os.environ.get("OUTPUT_DIR", "/root/dh/tau2-grpo/smoke"),

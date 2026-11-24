@@ -34,8 +34,8 @@ from tau2_bridge import (  # noqa: E402
     EvaluationType,
     Tau2RolloutLoop,
     evaluate_simulation,
+    get_environment,
 )
-from tau2.domains.airline.environment import get_environment  # noqa: E402
 from tau2.orchestrator.orchestrator import Orchestrator  # noqa: E402
 from tau2.run import load_tasks  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
@@ -90,7 +90,7 @@ def run_episode(loop, tasks, index, trial, eloop):
     agent = GRPOLLMAgent(tools=env.get_tools(), domain_policy=env.get_policy(),
                          llm="grpo-policy", llm_args={}, loop=loop, eloop=eloop)
     user = Tau2RolloutLoop._build_user(loop, env, task)
-    seed = zlib.crc32(("tau2-airline-%d" % index).encode()) % (2 ** 32)
+    seed = zlib.crc32(("tau2-%s-%d" % (DOMAIN, index)).encode()) % (2 ** 32)
     orch = Orchestrator(domain=DOMAIN, agent=agent, user=user, environment=env,
                         task=task, max_steps=MAX_STEPS, max_errors=10,
                         seed=seed, solo_mode=False)

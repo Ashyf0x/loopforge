@@ -1,6 +1,6 @@
-"""tau2-airline -> TRL AsyncGRPO bridge.
+"""tau2 (airline/retail/telecom) -> TRL AsyncGRPO bridge.
 
-One TRL "rollout" is one full tau2 airline task:
+One TRL "rollout" is one full tau2 task of the active domain:
   * policy turns are sampled through the base AsyncRolloutLoop.generate_one_turn
     (rollout vLLM, LoRA-aware model name, per-turn logprobs for GRPO),
   * the tau2 environment, frozen user simulator and db_check run in-process
@@ -35,7 +35,6 @@ except ImportError:
 
 from tau2.agent.llm_agent import LLMAgent
 from tau2.data_model.message import AssistantMessage, MultiToolMessage, ToolCall
-from tau2.domains.airline.environment import get_environment
 from tau2.evaluator.evaluator import EvaluationType, evaluate_simulation
 from tau2.orchestrator.orchestrator import Orchestrator
 from tau2.registry import registry as tau2_registry
@@ -45,9 +44,20 @@ FORMAT_REWARD_WEIGHT = 0.1
 # Shaping weights on tau2's own per-check results (see generate_one).
 ACT_REWARD_WEIGHT = float(os.environ.get("TAU2_ACT_WEIGHT", "0.2"))
 NL_REWARD_WEIGHT = float(os.environ.get("TAU2_NL_WEIGHT", "0.1"))
-TASK_MARKER = "tau2-airline-task-"
-DOMAIN = "airline"
+# Which tau2 domain this process trains/probes. Each domain ships its own
+# environment, tools, policy and evaluator; nothing else in the bridge is
+# domain-specific (the user simulator gets env.get_user_tools(), which is
+# populated for retail/telecom and empty for airline).
+DOMAIN = os.environ.get("TAU2_DOMAIN", "airline")
+TASK_MARKER = "tau2-%s-task-" % DOMAIN
 USER_SIM_NAME = "user_simulator"
+
+
+def get_environment(*args, **kwargs):
+    """The active domain's tau2 environment (TAU2_DOMAIN)."""
+    import importlib
+    mod = importlib.import_module("tau2.domains.%s.environment" % DOMAIN)
+    return mod.get_environment(*args, **kwargs)
 
 
 def _install_vllm_compat_patches():
@@ -448,7 +458,7 @@ class GRPOLLMAgent(LLMAgent):
 
 
 class Tau2RolloutLoop(AsyncRolloutLoop):
-    """AsyncRolloutLoop where one rollout is one full tau2 airline task.
+    """AsyncRolloutLoop where one rollout is one full tau2 task.
 
     The tau2 environment, frozen user simulator and db_check run in-process
     (tau2-bench is installed in the grpo env); the user simulator's litellm
@@ -498,7 +508,7 @@ class Tau2RolloutLoop(AsyncRolloutLoop):
 
     @staticmethod
     def _task_seed(index):
-        return zlib.crc32(("tau2-airline-%d" % index).encode()) % (2 ** 32)
+        return zlib.crc32(("tau2-%s-%d" % (DOMAIN, index)).encode()) % (2 ** 32)
 
     def _build_user(self, env, task):
         user_cls = tau2_registry.get_user_constructor(USER_SIM_NAME)
@@ -579,7 +589,7 @@ class Tau2RolloutLoop(AsyncRolloutLoop):
 
 
 class Tau2GRPOTrainer(AsyncGRPOTrainer):
-    """AsyncGRPOTrainer wired to the tau2-airline rollout loop."""
+    """AsyncGRPOTrainer wired to the tau2 rollout loop."""
 
     loop_cls = Tau2RolloutLoop
 
@@ -616,5 +626,10 @@ class Tau2GRPOTrainer(AsyncGRPOTrainer):
                 traceback.print_exc()
 
 
-def load_airline_tasks():
+def load_domain_tasks():
+    """All tasks of the active domain, in file order (indices are TAU2_TASKS)."""
     return load_tasks(DOMAIN)
+
+
+# Kept for the airline-era callers.
+load_airline_tasks = load_domain_tasks
