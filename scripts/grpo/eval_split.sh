@@ -25,6 +25,7 @@ case "$SPLIT" in
   test)   TASKS="$TEST_TASKS" ;;
   train)  TASKS="$TRAIN_TASKS" ;;
   signal) TASKS="$SIGNAL_TASKS" ;;
+  all)    TASKS="$(seq -s ' ' 0 49)" ;;
   *)      TASKS="$SPLIT" ;;   # an explicit task list
 esac
 
@@ -42,6 +43,8 @@ export OPENAI_API_BASE="http://localhost:8010/v1"
 export OPENAI_API_KEY="${OPENAI_API_KEY:-no-key}"
 
 TAG="$(echo "$SPLIT" | tr ' ' '_')"
+# An explicit long task list would make an unreadable filename.
+[ "${#TAG}" -gt 40 ] && TAG="$(echo "$TAG" | md5sum | cut -c1-8)n$(echo "$TASKS" | wc -w)"
 LOG="eval/${TAG}-${MODEL}-$(date +%m%d-%H%M).log"
 mkdir -p eval
 echo "model=$MODEL split=$SPLIT tasks=$TASKS temp=$TAU2_PROBE_TEMP trials=$TAU2_PROBE_TRIALS -> $LOG"
