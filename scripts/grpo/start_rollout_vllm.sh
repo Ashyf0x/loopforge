@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Rollout vLLM for TRL AsyncGRPO: base Qwen3-8B + LoRA sync, GPU1, port 8010.
+# Rollout vLLM for TRL AsyncGRPO: base Qwen3-8B + LoRA sync, GPU0, port 8010.
 # Mirrors the existing port-8000 serving server (same served name, hermes
 # tool parser). The frozen tau2 user simulator also calls this server via
 # litellm (OPENAI_BASE_URL=http://localhost:8010/v1 in the training env).
+# GPU1 belongs to the RSI-NAS neighbour -- never point this at it.
 set -euo pipefail
 
 MODEL="${MODEL:-/root/dh/Agent/models/Qwen3-8B}"
 PORT="${PORT:-8010}"
-GPU="${GPU:-1}"
-UTIL="${UTIL:-0.88}"
+GPU="${GPU:-0}"
+UTIL="${UTIL:-0.84}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-16384}"
 MAX_NUM_SEQS="${MAX_NUM_SEQS:-16}"
 MAX_LORA_RANK="${MAX_LORA_RANK:-32}"
@@ -29,7 +30,10 @@ export VLLM_SERVER_DEV_MODE=1
 # /v1/load_lora_adapter + /v1/unload_lora_adapter are gated behind this env var.
 export VLLM_ALLOW_RUNTIME_LORA_UPDATING=1
 
-mkdir -p /root/dh/logs
+# telecom's tau2 user simulator carries user-side tools and litellm sends
+# tool_choice="auto"; vLLM answers that with a 400 unless auto tool choice is
+# explicitly enabled. Airline/retail user sims are toolless, so they work
+# without it -- telecom was the only domain that crashed.
 exec python -m vllm.entrypoints.openai.api_server \
   --model "$MODEL" \
   --served-model-name qwen3.8-reasoner \
@@ -43,4 +47,5 @@ exec python -m vllm.entrypoints.openai.api_server \
   --enable-lora \
   --max-lora-rank "$MAX_LORA_RANK" \
   --max-loras "$MAX_LORAS" \
-  --tool-call-parser hermes
+  --tool-call-parser hermes \
+  --enable-auto-tool-choice
