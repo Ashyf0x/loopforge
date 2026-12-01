@@ -1,4 +1,4 @@
-# exgentic-tau
+# Loopforge
 
 Fork of [Exgentic/exgentic](https://github.com/Exgentic/exgentic) — a working copy for building, evaluating, and post-training our own agent runtime (**`agentcore`**) on Exgentic's benchmark harness.
 
