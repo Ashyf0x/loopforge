@@ -8,9 +8,11 @@ PID="${PID:?set PID}"
 LOG="${LOG:?set LOG}"
 MAX_POLLS="${MAX_POLLS:-40}"
 
+# HostName/User/Port live in ~/.ssh/config as the "gpu208" alias.
+SSH_HOST="${GRPO_SSH_HOST:-gpu208}"
 SSH=(ssh -i "$HOME/.ssh/id_ed25519" -o BatchMode=yes -o IdentitiesOnly=yes
      -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=20
-     -p 2222 root@203.0.113.10)
+     "$SSH_HOST")
 
 for i in $(seq 1 "$MAX_POLLS"); do
   out=$("${SSH[@]}" "if [ -d /proc/$PID ]; then echo ALIVE; else echo GONE; fi" 2>/dev/null)
