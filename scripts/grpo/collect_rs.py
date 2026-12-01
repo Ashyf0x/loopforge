@@ -7,11 +7,13 @@ rendered exactly as the rollout sees it (_to_chat). rs_to_lf.py turns each
 line into one LlamaFactory openai-format SFT sample.
 
 grpo env on 208:
-  TAU2_DOMAIN=retail TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data
+  TAU2_DOMAIN=retail
   OPENAI_BASE_URL=http://localhost:8010/v1 OPENAI_API_KEY=no-key
   TAU2_PROBE_TASKS="6 10 11" TAU2_PROBE_TRIALS=8
-  TAU2_RS_OUT=/root/dh/tau2-grpo/rs-collect/retail.jsonl
   python collect_rs.py
+
+TAU2_DATA_DIR, BASE_MODEL and TAU2_RS_OUT default to the paths in paths.py
+(which mirrors env.sh); export them only to override.
 """
 import asyncio
 import json
@@ -21,11 +23,13 @@ import threading
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, "/root/dh/tau2-grpo")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import requests  # noqa: E402
 from trl.trainer.async_grpo_trainer import TurnRecord  # noqa: E402
 
+from paths import BASE_MODEL as DEFAULT_BASE_MODEL  # noqa: E402
+from paths import RS_COLLECT_DIR  # noqa: E402
 from tau2_bridge import (  # noqa: E402
     ACT_REWARD_WEIGHT,
     DOMAIN,
@@ -42,7 +46,7 @@ from tau2.orchestrator.orchestrator import Orchestrator  # noqa: E402
 from tau2.run import load_tasks  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
-BASE_MODEL = os.environ.get("BASE_MODEL", "/root/dh/Agent/models/Qwen3-8B")
+BASE_MODEL = os.environ.get("BASE_MODEL", DEFAULT_BASE_MODEL)
 URL = os.environ.get("OPENAI_BASE_URL", "http://localhost:8010/v1").rstrip("/")
 TEMP = float(os.environ.get("TAU2_PROBE_TEMP", "0.8"))
 MAX_TOKENS = int(os.environ.get("TAU2_PROBE_MAX_TOKENS", "2048"))
@@ -50,7 +54,7 @@ MAX_STEPS = int(os.environ.get("TAU2_MAX_STEPS", "40"))
 TASK_IDX = [int(x) for x in os.environ.get("TAU2_PROBE_TASKS", "").split()]
 TRIALS = int(os.environ.get("TAU2_PROBE_TRIALS", "8"))
 CONC = int(os.environ.get("TAU2_PROBE_CONC", "8"))
-OUT = os.environ.get("TAU2_RS_OUT", "/root/dh/tau2-grpo/rs-collect/retail.jsonl")
+OUT = os.environ.get("TAU2_RS_OUT", os.path.join(RS_COLLECT_DIR, "retail.jsonl"))
 _LOCK = threading.Lock()
 
 

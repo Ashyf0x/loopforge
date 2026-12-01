@@ -7,8 +7,11 @@
 # and TAU2_POLICY_MODEL=<adapter or qwen3.8-reasoner> at TAU2_PROBE_TEMP=0.
 set -euo pipefail
 
-cd /root/dh
-PY=/root/dh/miniconda3/envs/grpo/bin/python
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+mkdir -p "$GRPO_OUT_ROOT"
+cd "$GRPO_OUT_ROOT"
+PY="$GRPO_PY"
 
 # --- which tau2 domain, and the train/test split (fixed seed, see split_tasks.py) ---
 # The task indices below are AIRLINE indices. For retail/telecom set
@@ -35,7 +38,7 @@ if [ "$TAU2_DOMAIN" != "airline" ] && [ -z "${TAU2_TASKS_EXPLICIT:-}" ] && [ "${
 fi
 
 # --- rollout / user-sim (litellm) env ---
-export TAU2_DATA_DIR="${TAU2_DATA_DIR:-/root/dh/Agent/tau2-bench-013/data}"
+export TAU2_DATA_DIR="${TAU2_DATA_DIR:-$TAU2_SRC/data}"
 # tau2 max_steps counts messages (policy turn + env response), not agent
 # turns; the baseline runner uses 100, the smoke used 40 and most episodes
 # terminate well below it.
@@ -47,9 +50,9 @@ export OPENAI_API_BASE="http://localhost:8010/v1"
 export OPENAI_API_KEY="${OPENAI_API_KEY:-no-key}"
 
 # --- training ---
-export BASE_MODEL="/root/dh/Agent/models/Qwen3-8B"
-export ROLLOUT_VLLM_URL="http://localhost:8010"
-export OUTPUT_DIR="${OUTPUT_DIR:-/root/dh/tau2-grpo/train-$(date +%m%d-%H%M)}"
+export BASE_MODEL="${BASE_MODEL:-$AGENT_DIR/models/Qwen3-8B}"
+export ROLLOUT_VLLM_URL="$ROLLOUT_URL"
+export OUTPUT_DIR="${OUTPUT_DIR:-$GRPO_OUT_ROOT/train-$(date +%m%d-%H%M)}"
 # A rollout takes ~20 policy turns of ~300 tokens over a long conversation,
 # and the decode rate on a 4090 falls as the context grows. Measured at the
 # first launch (train-1123-1438): ~3-4 rollouts/min, i.e. ~10 min per
@@ -76,6 +79,6 @@ if ! curl -sf http://localhost:8010/v1/models >/dev/null; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
-nohup "$PY" /root/dh/tau2-grpo/train_tau2_grpo.py >"$OUTPUT_DIR/train.log" 2>&1 &
+nohup "$PY" "$GRPO_SCRIPTS_DIR/train_tau2_grpo.py" >"$OUTPUT_DIR/train.log" 2>&1 &
 echo "training started -> $OUTPUT_DIR/train.log (pid $!)"
 echo "train tasks: $TAU2_TASKS"

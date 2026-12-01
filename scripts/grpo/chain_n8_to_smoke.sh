@@ -2,9 +2,13 @@
 # Wait for the n=8 sampling to finish, then bring up the GRPO smoke:
 # stop port-8000 vLLM -> rollout vLLM on GPU1 -> dry-run -> smoke training.
 # Runs detached on 208; follow with:
-#   tail -f /root/dh/tau2-grpo/chain-*.log
+#   tail -f "$GRPO_OUT_ROOT"/chain-*.log
 set -u
-LOG=/root/dh/tau2-grpo/chain-$(date +%m%d-%H%M).log
+
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+mkdir -p "$GRPO_OUT_ROOT"
+LOG="$GRPO_OUT_ROOT/chain-$(date +%m%d-%H%M).log"
 exec >>"$LOG" 2>&1
 echo "=== chain start $(date) ==="
 
@@ -27,7 +31,7 @@ echo "after stopping :8000 vLLM:"
 nvidia-smi --query-gpu=index,memory.used --format=csv,noheader
 
 # 3. start the rollout vLLM on GPU1
-nohup bash /root/dh/tau2-grpo/start_rollout_vllm.sh >>/root/dh/tau2-grpo/rollout-vllm.log 2>&1 &
+nohup bash "$GRPO_SCRIPTS_DIR/start_rollout_vllm.sh" >>"$GRPO_OUT_ROOT/rollout-vllm.log" 2>&1 &
 RV=$!
 echo "rollout vllm pid=$RV $(date)"
 
@@ -40,18 +44,18 @@ for i in $(seq 1 90); do
 done
 if [ "$ok" != "1" ]; then
   echo "rollout vllm FAILED to become healthy $(date); tail of log:"
-  tail -30 /root/dh/tau2-grpo/rollout-vllm.log
+  tail -30 "$GRPO_OUT_ROOT/rollout-vllm.log"
   exit 1
 fi
 echo "rollout vllm healthy $(date)"
 
 # 5. dry-run the orchestration path against :8010 (now uncontended)
-cd /root/dh/tau2-grpo
-TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data \
-OPENAI_BASE_URL=http://127.0.0.1:8010/v1 \
-OPENAI_API_BASE=http://127.0.0.1:8010/v1 \
-OPENAI_API_KEY=no-key \
-timeout 1800 /root/dh/miniconda3/envs/grpo/bin/python dry_run_orchestrator.py
+cd "$GRPO_OUT_ROOT"
+TAU2_DATA_DIR="$TAU2_DATA_DIR" \
+OPENAI_BASE_URL="$OPENAI_BASE_URL" \
+OPENAI_API_BASE="$OPENAI_API_BASE" \
+OPENAI_API_KEY="$OPENAI_API_KEY" \
+timeout 1800 "$GRPO_PY" "$GRPO_SCRIPTS_DIR/dry_run_orchestrator.py"
 rc=$?
 echo "dry run rc=$rc $(date)"
 if [ $rc -ne 0 ]; then
@@ -60,5 +64,5 @@ if [ $rc -ne 0 ]; then
 fi
 
 # 6. launch the overfit smoke (nohups the trainer itself)
-bash /root/dh/tau2-grpo/run_smoke.sh
+bash "$GRPO_SCRIPTS_DIR/run_smoke.sh"
 echo "=== chain done $(date) ==="

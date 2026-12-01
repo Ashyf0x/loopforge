@@ -7,19 +7,23 @@ litellm calls go to the live serving vLLM on port 8000, so OPENAI_BASE_URL
 and OPENAI_API_BASE must point there.
 
 Run in the grpo env on 208, one env line each:
-    TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data
     OPENAI_BASE_URL=http://localhost:8000/v1
     OPENAI_API_BASE=http://localhost:8000/v1
     OPENAI_API_KEY=no-key
     python dry_run_orchestrator.py
+
+TAU2_DATA_DIR and BASE_MODEL default to the paths in paths.py (which mirrors
+env.sh); export them only to point at a different checkout on another host.
 """
 import asyncio
+import os
 import sys
 
-sys.path.insert(0, "/root/dh/tau2-grpo")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from trl.trainer.async_grpo_trainer import TurnRecord  # noqa: E402
 
+from paths import BASE_MODEL as DEFAULT_BASE_MODEL  # noqa: E402
 from tau2_bridge import (  # noqa: E402
     DOMAIN,
     FORMAT_REWARD_WEIGHT,
@@ -36,7 +40,7 @@ from tau2.run import load_tasks  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
 TASK_INDEX = 9  # borderline task from the GRPO pool
-BASE_MODEL = "/root/dh/Agent/models/Qwen3-8B"
+BASE_MODEL = DEFAULT_BASE_MODEL
 CANNED_TEXT = "I can help with that. Could you please confirm the reservation ID?"
 
 

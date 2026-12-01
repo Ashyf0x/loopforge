@@ -5,8 +5,11 @@
 # Exits early as soon as the trainer pid is gone, or after MAX_POLLS minutes.
 set -u
 
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+RUN_DIR="${RUN_DIR:-$GRPO_OUT_ROOT/train-retail-1124-0426}"
 PID="${PID:-2185461}"
-LOG="${LOG:-/root/dh/tau2-grpo/train-retail-1124-0426/train.log}"
+LOG="${LOG:-$RUN_DIR/train.log}"
 MAX_POLLS="${MAX_POLLS:-45}"
 
 SSH=(ssh -i "$HOME/.ssh/id_ed25519" -o BatchMode=yes -o IdentitiesOnly=yes
@@ -37,7 +40,7 @@ grep -c 'db=0.00' $LOG
 echo '--- crash markers ---'
 grep -cE 'Traceback|CUDA out of memory|OutOfMemoryError' $LOG
 echo '--- checkpoints ---'
-ls -d /root/dh/tau2-grpo/train-retail-1124-0426/checkpoint-* 2>/dev/null || echo none
+ls -d $RUN_DIR/checkpoint-* 2>/dev/null || echo none
 echo '--- adapters loaded on vllm ---'
 curl -s http://localhost:8010/v1/models | grep -oE '\"id\":\"[^\"]*\"' | tr '\n' ' '
 "

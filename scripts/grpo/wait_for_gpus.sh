@@ -3,7 +3,11 @@
 # (:8010) on one, dry-run it, then launch the 20-step GRPO smoke trainer on the
 # other. Retries until it works. Only kills OUR stale vLLM; neighbours untouched.
 set -u
-LOG=/root/dh/tau2-grpo/wait2-$(date +%m%d-%H%M).log
+
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+mkdir -p "$GRPO_OUT_ROOT"
+LOG="$GRPO_OUT_ROOT/wait2-$(date +%m%d-%H%M).log"
 exec >>"$LOG" 2>&1
 
 log() { echo "[$(date +%H:%M:%S)] $*"; }
@@ -48,10 +52,10 @@ while [ $attempt -lt $MAX_ATTEMPTS ]; do
       pkill -f "[v]llm.entrypoints.openai.api_server" >/dev/null 2>&1
       sleep 3
       UTIL=$(awk -v f="$RFREE" 'BEGIN{u=(f-900)/24564; if(u>0.88)u=0.88; printf "%.2f",u}')
-      VLOG=/root/dh/tau2-grpo/rollout-vllm-$(date +%m%d-%H%M).log
+      VLOG="$GRPO_OUT_ROOT/rollout-vllm-$(date +%m%d-%H%M).log"
       log "launching rollout vLLM: gpu=$RGPU util=$UTIL log=$VLOG"
       GPU=$RGPU UTIL=$UTIL MAX_MODEL_LEN=16384 MAX_NUM_SEQS=8 \
-        setsid nohup bash /root/dh/tau2-grpo/start_rollout_vllm.sh >"$VLOG" 2>&1 </dev/null &
+        setsid nohup bash "$GRPO_SCRIPTS_DIR/start_rollout_vllm.sh" >"$VLOG" 2>&1 </dev/null &
     fi
     for i in $(seq 1 40); do
       sleep 8
@@ -78,14 +82,14 @@ while [ $attempt -lt $MAX_ATTEMPTS ]; do
     continue
   fi
 
-  DLOG=/root/dh/tau2-grpo/dryrun-$(date +%m%d-%H%M).log
+  DLOG="$GRPO_OUT_ROOT/dryrun-$(date +%m%d-%H%M).log"
   log "dry-run -> $DLOG"
-  export TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data
+  export TAU2_DATA_DIR="$TAU2_DATA_DIR"
   export OPENAI_BASE_URL=http://127.0.0.1:8010/v1
   export OPENAI_API_BASE=http://127.0.0.1:8010/v1
   export OPENAI_API_KEY=no-key
-  timeout 900 /root/dh/miniconda3/envs/grpo/bin/python \
-    /root/dh/tau2-grpo/dry_run_orchestrator.py 8010 >"$DLOG" 2>&1
+  timeout 900 "$GRPO_PY" \
+    "$GRPO_SCRIPTS_DIR/dry_run_orchestrator.py" 8010 >"$DLOG" 2>&1
   rc=$?
   if [ "$rc" != 0 ]; then
     log "dry-run failed rc=$rc; tail:"; tail -n 15 "$DLOG"
@@ -95,8 +99,8 @@ while [ $attempt -lt $MAX_ATTEMPTS ]; do
   log "DRY RUN OK"
 
   log "launching smoke: train_gpu=$TGPU (rollout gpu=$RGPU)"
-  TRAIN_GPU=$TGPU setsid nohup bash /root/dh/tau2-grpo/run_smoke.sh \
-    > /root/dh/tau2-grpo/smoke-launch-$(date +%m%d-%H%M).log 2>&1 </dev/null &
+  TRAIN_GPU=$TGPU setsid nohup bash "$GRPO_SCRIPTS_DIR/run_smoke.sh" \
+    > "$GRPO_OUT_ROOT/smoke-launch-$(date +%m%d-%H%M).log" 2>&1 </dev/null &
   sleep 20
   if pgrep -f "[t]rain_tau2_grpo" >/dev/null; then
     log "=== SMOKE LAUNCHED (trainer on gpu $TGPU) ==="

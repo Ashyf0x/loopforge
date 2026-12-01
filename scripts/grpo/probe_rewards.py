@@ -7,9 +7,11 @@ have within-group reward variance at the sampling temperature.
 
 Run in the grpo env on 208:
     OPENAI_BASE_URL=http://localhost:8010/v1 OPENAI_API_BASE=... OPENAI_API_KEY=no-key
-    TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data
     TAU2_PROBE_TASKS="3 4 5 6" TAU2_PROBE_TRIALS=4 TAU2_MAX_STEPS=40
     python probe_rewards.py
+
+TAU2_DATA_DIR and BASE_MODEL default to the paths in paths.py (which mirrors
+env.sh); export them only to point at a different checkout on another host.
 """
 import asyncio
 import json
@@ -20,11 +22,12 @@ import threading
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, "/root/dh/tau2-grpo")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import requests  # noqa: E402
 from trl.trainer.async_grpo_trainer import TurnRecord  # noqa: E402
 
+from paths import BASE_MODEL as DEFAULT_BASE_MODEL  # noqa: E402
 from tau2_bridge import (  # noqa: E402
     ACT_REWARD_WEIGHT,
     DOMAIN,
@@ -40,7 +43,7 @@ from tau2.orchestrator.orchestrator import Orchestrator  # noqa: E402
 from tau2.run import load_tasks  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
-BASE_MODEL = os.environ.get("BASE_MODEL", "/root/dh/Agent/models/Qwen3-8B")
+BASE_MODEL = os.environ.get("BASE_MODEL", DEFAULT_BASE_MODEL)
 URL = os.environ.get("OPENAI_BASE_URL", "http://localhost:8010/v1").rstrip("/")
 TEMP = float(os.environ.get("TAU2_PROBE_TEMP", "0.8"))
 MAX_TOKENS = int(os.environ.get("TAU2_PROBE_MAX_TOKENS", "2048"))

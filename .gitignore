@@ -118,3 +118,8 @@ package-lock.json
 package.json
 src/exgentic/benchmarks/browsecompplus/assets
 exgentic_session_cache/
+
+# Archived scratch work and WSL checkout snapshots (local only, never source).
+archive/
+wsl-backup/
+.tmp/

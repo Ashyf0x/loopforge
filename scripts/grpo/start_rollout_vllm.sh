@@ -6,7 +6,9 @@
 # GPU1 belongs to the RSI-NAS neighbour -- never point this at it.
 set -euo pipefail
 
-MODEL="${MODEL:-/root/dh/Agent/models/Qwen3-8B}"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+MODEL="${MODEL:-$AGENT_DIR/models/Qwen3-8B}"
 PORT="${PORT:-8010}"
 GPU="${GPU:-0}"
 UTIL="${UTIL:-0.84}"
@@ -17,7 +19,7 @@ MAX_LORA_RANK="${MAX_LORA_RANK:-32}"
 MAX_LORAS="${MAX_LORAS:-6}"
 
 # Same virtualenv as the port-8000 serving server.
-source /root/dh/Agent/vllm-env/bin/activate
+source "$VLLM_ENV/bin/activate"
 
 export CUDA_VISIBLE_DEVICES="$GPU"
 export OPENAI_DISABLE_TELEMETRY=1

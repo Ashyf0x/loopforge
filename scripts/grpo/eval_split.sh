@@ -11,8 +11,11 @@
 # (curl -s http://localhost:8010/v1/models | grep -o 'trl-policy-v[0-9]*' | sort -V | tail -1).
 set -euo pipefail
 
-cd /root/dh/tau2-grpo
-PY=/root/dh/miniconda3/envs/grpo/bin/python
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+mkdir -p "$GRPO_OUT_ROOT"
+cd "$GRPO_OUT_ROOT"
+PY="$GRPO_PY"
 
 MODEL="${1:-qwen3.8-reasoner}"
 SPLIT="${2:-${SPLIT:-test}}"
@@ -48,7 +51,7 @@ case "$SPLIT" in
   *)      TASKS="$SPLIT" ;;   # an explicit task list
 esac
 
-export TAU2_DATA_DIR="${TAU2_DATA_DIR:-/root/dh/Agent/tau2-bench-013/data}"
+export TAU2_DATA_DIR="${TAU2_DATA_DIR:-$TAU2_SRC/data}"
 export TAU2_PROBE_TASKS="$TASKS"
 export TAU2_POLICY_MODEL="$MODEL"
 export TAU2_PROBE_TEMP="${TAU2_PROBE_TEMP:-0}"
@@ -67,5 +70,5 @@ TAG="$(echo "$SPLIT" | tr ' ' '_')"
 LOG="eval/${TAU2_DOMAIN}-${TAG}-${MODEL}-$(date +%m%d-%H%M).log"
 mkdir -p eval
 echo "domain=$TAU2_DOMAIN model=$MODEL split=$SPLIT tasks=$TASKS temp=$TAU2_PROBE_TEMP trials=$TAU2_PROBE_TRIALS -> $LOG"
-setsid nohup "$PY" probe_rewards.py < /dev/null > "$LOG" 2>&1 &
+setsid nohup "$PY" "$GRPO_SCRIPTS_DIR/probe_rewards.py" < /dev/null > "$LOG" 2>&1 &
 echo "pid $! (tail -f $LOG)"

@@ -7,14 +7,18 @@ own chat template + tools, same as the rollout prompt).
 
 grpo env on 208:
   python rs_to_lf.py \
-    /root/dh/tau2-grpo/rs-collect/retail.jsonl \
-    /root/dh/Agent/training-data/rs-reject-sampling-retail.jsonl
+    "$RS_COLLECT_DIR/retail.jsonl" \
+    "$TRAINING_DATA_DIR/rs-reject-sampling-retail.jsonl"
+
+BASE_MODEL defaults to paths.BASE_MODEL (mirrors env.sh).
 """
 import json
 import os
 import sys
 
-BASE_MODEL = os.environ.get("BASE_MODEL", "/root/dh/Agent/models/Qwen3-8B")
+from paths import BASE_MODEL as DEFAULT_BASE_MODEL
+
+BASE_MODEL = os.environ.get("BASE_MODEL", DEFAULT_BASE_MODEL)
 MAXT = int(os.environ.get("RS_MAX_TOKENS", "12288"))
 
 

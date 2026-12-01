@@ -9,6 +9,25 @@ __pycache__/
 .exgentic/
 tests/
 
+# Secrets and machine-local state — never bake these into an image.
+# Credentials reach the container at runtime via --env-file / mount.
+.env
+.env.*
+!.env.example
+
+# Editor / agent scratch and archived work.
+.claude/
+.vscode/
+.idea/
+.tmp/
+archive/
+scratch/
+*.log
+.DS_Store
+
+# CI and build metadata are not needed to run the package.
+.github/
+
 # Large benchmark data/assets — not needed in the base Docker image.
 # Benchmarks that need these should use setup_script or volumes instead.
 src/exgentic/benchmarks/browsecompplus/assets/

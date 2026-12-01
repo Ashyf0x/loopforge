@@ -1,0 +1,70 @@
+{
+  "name": "exgentic (python 3.12)",
+
+  // Build from the repo's single Dockerfile so the Dev Container and a plain
+  // `docker build` never drift apart.
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": ".."
+  },
+
+  // The whole repo is bind-mounted at /app. Note: when this repo lives on a
+  // Windows drive exposed to WSL as /mnt/<letter>, that mount is slow for
+  // many small files — which is exactly why the venv and the exgentic state
+  // directory below are named volumes instead of living on the bind mount.
+  "workspaceFolder": "/app",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind,consistency=cached",
+
+  "mounts": [
+    // Python dependencies (uv sync). Prepared in the image, seeded into the
+    // volume on first start, so VS Code does not reinstall them per checkout.
+    "source=exgentic-venv,target=/app/.venv,type=volume",
+
+    // ~/.exgentic holds every installed benchmark environment and dataset
+    // (tau2 ~1.2G, swebench ~700M, appworld ~700M). Without this volume a
+    // rebuild re-downloads all of it.
+    "source=exgentic-state,target=/root/.exgentic,type=volume"
+
+    // --- Docker socket: OFF by default -------------------------------
+    // Only the docker runner and SWE-bench need it: SWE-bench starts
+    // sibling containers, and the docker runner needs the daemon socket.
+    // Mounting it hands the container root-equivalent control of the host
+    // daemon, so enable it only for the sessions that need it: uncomment
+    // the line below and rebuild the container.
+    //
+    // ,"source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+  ],
+
+  // Lets in-container code reach services published on the host (the docker
+  // runner publishes 127.0.0.1:<port>, and exgentic rewrites localhost to
+  // host.docker.internal for sibling containers). On the native Linux engine
+  // this mapping does not exist by default.
+  "runArgs": ["--add-host=host.docker.internal:host-gateway"],
+
+  // Keeps the venv in sync with uv.lock. Cheap when nothing changed.
+  // Add `--extra analysis` here if you need matplotlib/pandas in the container.
+  "postCreateCommand": "uv sync --frozen",
+
+  // exgentic loads /app/.env itself (python-dotenv), so credentials are read
+  // from the bind mount at run time and never baked into the image.
+
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "exgentic dashboard", "onAutoForward": "silent" }
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "charliermarsh.ruff"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/app/.venv/bin/python",
+        "python.testing.pytestEnabled": true,
+        "python.testing.pytestArgs": ["tests", "--ignore=tests/integrations", "--ignore=tests/adapters/runners"]
+      }
+    }
+  }
+}

@@ -4,9 +4,13 @@
 #   2. airline all 50 tasks x n=3     (base: 17/149 = 11.4%)
 # Loads the SFT LoRA into the rollout vLLM as sft-rs-1, unloads after.
 set -u
-cd /root/dh/tau2-grpo
-PY=/root/dh/miniconda3/envs/grpo/bin/python
-ADAPTER="${1:?usage: run_sft_evals.sh /root/dh/sft-outputs/qwen3-8b-rs-retail/checkpoint-XX}"
+
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+mkdir -p "$GRPO_OUT_ROOT"
+cd "$GRPO_OUT_ROOT"
+PY="$GRPO_PY"
+ADAPTER="${1:?usage: run_sft_evals.sh $SFT_OUTPUT_DIR/checkpoint-XX}"
 NAME=sft-rs-1
 mkdir -p eval
 
@@ -20,19 +24,19 @@ echo "=== adapter loaded: $NAME from $ADAPTER ==="
 run_probe() {  # domain, tag, tasks ("all" = every task in the domain)
   local dom=$1 tag=$2 tasks=$3
   if [ "$tasks" = "all" ]; then
-    local n=$("$PY" -c "import os,sys; sys.path.insert(0,'/root/dh/tau2-grpo'); os.environ.setdefault('TAU2_DOMAIN','$dom'); os.environ.setdefault('TAU2_DATA_DIR','/root/dh/Agent/tau2-bench-013/data'); from tau2.run import load_tasks; print(len(load_tasks('$dom')))")
+    local n=$("$PY" -c "import os,sys; sys.path.insert(0,'$GRPO_SCRIPTS_DIR'); os.environ.setdefault('TAU2_DOMAIN','$dom'); os.environ.setdefault('TAU2_DATA_DIR','$TAU2_DATA_DIR'); from tau2.run import load_tasks; print(len(load_tasks('$dom')))")
     tasks=$(seq 0 $((n - 1)))
   fi
   local ts=$(date +%m%d-%H%M)
   local log="eval/$tag-$ts.log"
-  TAU2_DOMAIN=$dom TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data \
+  TAU2_DOMAIN=$dom TAU2_DATA_DIR="$TAU2_DATA_DIR" \
   TAU2_PROBE_TASKS="$tasks" TAU2_POLICY_MODEL=$NAME \
   TAU2_PROBE_TEMP=0.8 TAU2_PROBE_TRIALS=3 TAU2_PROBE_CONC=8 \
   TAU2_MAX_STEPS=40 TAU2_MAX_PROMPT_TOKENS=8000 \
   TAU2_SIM_MODEL=openai/qwen3.8-reasoner \
   OPENAI_BASE_URL=http://localhost:8010/v1 OPENAI_API_BASE=http://localhost:8010/v1 \
   OPENAI_API_KEY=no-key \
-  "$PY" probe_rewards.py > "$log" 2>&1
+  "$PY" "$GRPO_SCRIPTS_DIR/probe_rewards.py" > "$log" 2>&1
   echo "=== $tag done: $log ==="
   sed -n '/=== summary/,/^$/p' "$log" | grep -E "^task" | head -n 80
 }

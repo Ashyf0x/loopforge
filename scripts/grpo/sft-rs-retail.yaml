@@ -1,5 +1,10 @@
 ### Rejection-sampling SFT: Qwen3-8B LoRA on base-policy retail successes
-model_name_or_path: /root/dh/Agent/models/Qwen3-8B
+###
+### TEMPLATE: the three @GRPO_*@ values are substituted from env.sh by
+### run_sft_rs.sh before this file reaches llama-factory (LLaMA-Factory does
+### not expand environment variables itself). Run it through the wrapper,
+### or render it yourself, rather than passing this file to llamafactory-cli.
+model_name_or_path: @GRPO_MODEL@
 stage: sft
 do_train: true
 finetuning_type: lora
@@ -8,13 +13,13 @@ lora_alpha: 64
 lora_target: all
 quantization_bit: 4
 quantization_method: bnb
-dataset_dir: /root/dh/Agent/training-data/lf
+dataset_dir: @GRPO_DATASET_DIR@
 dataset: exgentic_rs_retail
 template: qwen3
 cutoff_len: 12288
 overwrite_cache: true
 preprocessing_num_workers: 8
-output_dir: /root/dh/sft-outputs/qwen3-8b-rs-retail
+output_dir: @GRPO_SFT_OUT@
 per_device_train_batch_size: 1
 gradient_accumulation_steps: 8
 lr_scheduler_type: cosine

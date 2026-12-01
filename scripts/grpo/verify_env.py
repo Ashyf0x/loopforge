@@ -1,7 +1,8 @@
 """Verify TRL + tau2 signatures against the bridge assumptions. No GPU needed.
 
 Run in the grpo conda env on 208:
-    TAU2_DATA_DIR=/root/dh/Agent/tau2-bench-013/data python verify_env.py
+    python verify_env.py
+(TAU2_DATA_DIR defaults to paths.TAU2_DATA_DIR; export it to override.)
 Exits 0 if every check passes; 1 otherwise.
 """
 import dataclasses

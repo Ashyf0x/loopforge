@@ -4,11 +4,14 @@
 # Prereqs: start_rollout_vllm.sh running; GPU0 free (n=8 sampling done).
 set -euo pipefail
 
-cd /root/dh
-PY=/root/dh/miniconda3/envs/grpo/bin/python
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/env.sh"
+
+mkdir -p "$GRPO_OUT_ROOT"
+cd "$GRPO_OUT_ROOT"
+PY="$GRPO_PY"
 
 # --- rollout / user-sim (litellm) env ---
-export TAU2_DATA_DIR="${TAU2_DATA_DIR:-/root/dh/Agent/tau2-bench-013/data}"
+export TAU2_DATA_DIR="${TAU2_DATA_DIR:-$TAU2_SRC/data}"
 export TAU2_TASKS="${TAU2_TASKS:-9 21 33 39}"
 # tau2 max_steps counts messages (policy turn + env response), not agent
 # turns; the baseline runner uses 40 and anything below ~20 cannot finish.
@@ -20,11 +23,11 @@ export OPENAI_API_BASE="http://localhost:8010/v1"
 export OPENAI_API_KEY="${OPENAI_API_KEY:-no-key}"
 
 # --- training ---
-export BASE_MODEL="/root/dh/Agent/models/Qwen3-8B"
+export BASE_MODEL="${BASE_MODEL:-$AGENT_DIR/models/Qwen3-8B}"
 # TRL wants the server ROOT (it appends /health, /server_info, /v1/...);
 # litellm (the tau2 user simulator) needs the /v1 base.
-export ROLLOUT_VLLM_URL="http://localhost:8010"
-export OUTPUT_DIR="/root/dh/tau2-grpo/smoke-$(date +%m%d-%H%M)"
+export ROLLOUT_VLLM_URL="$ROLLOUT_URL"
+export OUTPUT_DIR="${OUTPUT_DIR:-$GRPO_OUT_ROOT/smoke-$(date +%m%d-%H%M)}"
 export NUM_GEN=4 MAX_COMPLETION_LENGTH=2048
 # Tree-packed tokens per micro-batch: 16384 (TRL's default = max_model_len)
 # OOMs -- 36 checkpointed layers each hold a [16384, 4096] bf16 input.
@@ -40,5 +43,5 @@ if ! curl -sf http://localhost:8010/v1/models >/dev/null; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
-nohup "$PY" /root/dh/tau2-grpo/train_tau2_grpo.py >"$OUTPUT_DIR/train.log" 2>&1 &
+nohup "$PY" "$GRPO_SCRIPTS_DIR/train_tau2_grpo.py" >"$OUTPUT_DIR/train.log" 2>&1 &
 echo "smoke training started -> $OUTPUT_DIR/train.log (pid $!)"

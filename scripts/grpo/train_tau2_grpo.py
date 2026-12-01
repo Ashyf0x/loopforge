@@ -14,9 +14,11 @@ from peft import LoraConfig
 from transformers import AutoTokenizer
 from trl import AsyncGRPOConfig
 
+from paths import BASE_MODEL as DEFAULT_BASE_MODEL
+from paths import GRPO_OUT_ROOT as DEFAULT_OUTPUT_ROOT
 from tau2_bridge import DOMAIN, TASK_MARKER, Tau2GRPOTrainer, load_domain_tasks
 
-BASE_MODEL = os.environ.get("BASE_MODEL", "/root/dh/Agent/models/Qwen3-8B")
+BASE_MODEL = os.environ.get("BASE_MODEL", DEFAULT_BASE_MODEL)
 
 
 def _env_int(name, default):
@@ -61,7 +63,7 @@ def main():
           % (DOMAIN, len(tasks), [r["task_index"] for r in dataset]), flush=True)
 
     cfg_kwargs = dict(
-        output_dir=os.environ.get("OUTPUT_DIR", "/root/dh/tau2-grpo/smoke"),
+        output_dir=os.environ.get("OUTPUT_DIR", os.path.join(DEFAULT_OUTPUT_ROOT, "smoke")),
         run_name=os.environ.get("RUN_NAME", "tau2-grpo-smoke"),
         vllm_server_base_url=os.environ.get("ROLLOUT_VLLM_URL", "http://localhost:8010"),
         num_generations=_env_int("NUM_GEN", 4),

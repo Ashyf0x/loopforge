@@ -1,0 +1,47 @@
+# Optional helper stack for the exgentic dev container.
+#
+# Nothing here is required to develop or evaluate: exgentic always writes its
+# spans to otel_spans.jsonl. Jaeger is only needed to *view* traces in a UI.
+#
+#   docker compose up -d jaeger      # start
+#   docker compose down              # stop
+#
+# Then point exgentic at it (inside the dev container):
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318
+#   EXGENTIC_OTEL_ENABLED=true
+name: exgentic
+
+services:
+  jaeger:
+    # Pinned to the 1.x all-in-one: Jaeger 2.x changed the entrypoint flags.
+    image: jaegertracing/all-in-one:1.62
+    container_name: exgentic-jaeger
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686" # Jaeger UI
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------
+  # Optional: run the dev image without VS Code, e.g. for a one-off batch
+  # evaluation. Commented out by default so `docker compose up` only starts
+  # Jaeger.
+  #
+  # exgentic:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #   working_dir: /app
+  #   volumes:
+  #     - .:/app
+  #     - exgentic-venv:/app/.venv
+  #     - exgentic-state:/root/.exgentic
+  #   environment:
+  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  #   command: ["bash"]
+  #
+  # volumes:
+  #   exgentic-venv:
+  #   exgentic-state:
